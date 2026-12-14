@@ -1,0 +1,134 @@
+name: Weasel 0.17.4 candidate window test
+
+on:
+  push:
+    branches: [mabinogi-tsf-close-test]
+    paths: [.github/workflows/mabinogi-tsf-close.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: upstream
+    env:
+      boost_version: 1.84.0
+      BOOST_ROOT: ${{ github.workspace }}\upstream\deps\boost_1_84_0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: rime/weasel
+          ref: 9cc96e20dc71b80876b12f689bb5863c76c2a7ed
+          path: upstream
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Apply TSF candidate window patch
+        shell: pwsh
+        run: |
+          @'
+          diff --git a/WeaselTSF/CandidateList.h b/WeaselTSF/CandidateList.h
+          --- a/WeaselTSF/CandidateList.h
+          +++ b/WeaselTSF/CandidateList.h
+          @@ -81,5 +81,6 @@
+             DWORD _cRef;
+             com_ptr<WeaselTSF> _tsf;
+          -  DWORD uiid;
+          +  static constexpr DWORD kNoUiElement = static_cast<DWORD>(-1);
+          +  DWORD uiid = kNoUiElement;
+             TfIntegratableCandidateListSelectionStyle _selectionStyle =
+                 STYLE_ACTIVE_SELECTION;
+          diff --git a/WeaselTSF/CandidateList.cpp b/WeaselTSF/CandidateList.cpp
+          --- a/WeaselTSF/CandidateList.cpp
+          +++ b/WeaselTSF/CandidateList.cpp
+          @@ -199,3 +199,7 @@
+             _ui->Update(ctx, status);
+          +  if (!_pbShow && !status.composing) {
+          +    EndUI();
+          +    return;
+          +  }
+             if (_pbShow == FALSE)
+               _UpdateUIElement();
+          @@ -216,11 +220,8 @@
+           void CCandidateList::Destroy() {
+          -  // EndUI();
+          -  Show(FALSE);
+          -  _DisposeUIWindow();
+          +  EndUI();
+           }
+           
+           void CCandidateList::DestroyAll() {
+          -  // EndUI();
+          -  Show(FALSE);
+          +  EndUI();
+             _DisposeUIWindowAll();
+           }
+          @@ -255,2 +256,4 @@
+           HRESULT CCandidateList::_UpdateUIElement() {
+          +  if (uiid == kNoUiElement)
+          +    return S_OK;
+             HRESULT hr = S_OK;
+          @@ -271,2 +274,4 @@
+           void CCandidateList::StartUI() {
+          +  if (uiid != kNoUiElement)
+          +    return;
+             com_ptr<ITfThreadMgr> pThreadMgr = _tsf->_GetThreadMgr();
+          @@ -289,2 +294,6 @@
+          -  pUIElementMgr->BeginUIElement(this, &_pbShow, &uiid);
+          +  _pbShow = TRUE;
+          +  if (FAILED(pUIElementMgr->BeginUIElement(this, &_pbShow, &uiid))) {
+          +    uiid = kNoUiElement;
+          +    return;
+          +  }
+             // pUIElementMgr->UpdateUIElement(uiid);
+          @@ -296,12 +305,12 @@
+           void CCandidateList::EndUI() {
+          +  const DWORD ending_id = uiid;
+          +  uiid = kNoUiElement;
+             com_ptr<ITfThreadMgr> pThreadMgr = _tsf->_GetThreadMgr();
+          -  if (pThreadMgr) {
+          +  if (pThreadMgr && ending_id != kNoUiElement) {
+               com_ptr<ITfUIElementMgr> emgr;
+          -    auto hr = pThreadMgr->QueryInterface(&emgr);
+          -    if (FAILED(hr))
+          -      return;
+          -    if (emgr != NULL)
+          -      emgr->EndUIElement(uiid);
+          +    if (SUCCEEDED(pThreadMgr->QueryInterface(&emgr)) && emgr)
+          +      emgr->EndUIElement(ending_id);
+             }
+          +  Show(FALSE);
+             _DisposeUIWindow();
+           }
+          '@ | Set-Content -Encoding utf8 candidate-close.patch
+          git apply --check candidate-close.patch
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git apply candidate-close.patch
+      - uses: microsoft/setup-msbuild@v2
+      - name: Configure Visual Studio and build Boost
+        shell: cmd
+        run: |
+          copy /Y env.vs2022.bat env.bat
+          call install_boost.bat
+      - name: Fetch librime 1.13.1 and build data
+        shell: pwsh
+        run: |
+          .\get-rime.ps1 -use dev -tag 1.13.1
+          .\build.bat data
+      - name: Build x86 and x64 binaries
+        shell: cmd
+        run: build.bat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weasel-0.17.4-mabinogi-tsf-test
+          if-no-files-found: error
+          path: |
+            upstream/output/weasel.dll
+            upstream/output/weaselx64.dll
+            upstream/output/weasel.ime
+            upstream/output/weaselx64.ime
