@@ -1,0 +1,180 @@
+name: Weasel 0.17.4 Mabinogi local candidate window
+
+on:
+  push:
+    branches: [mabinogi-local-ui-test]
+    paths: [.github/workflows/mabinogi-local-ui.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: upstream
+    env:
+      boost_version: 1.84.0
+      BOOST_ROOT: ${{ github.workspace }}\upstream\deps\boost_1_84_0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: rime/weasel
+          ref: 9cc96e20dc71b80876b12f689bb5863c76c2a7ed
+          path: upstream
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Apply TSF candidate window patch
+        shell: pwsh
+        run: |
+          @'
+          --- a/WeaselTSF/CandidateList.h
+          +++ b/WeaselTSF/CandidateList.h
+          @@ -80,7 +80,9 @@
+             std::unique_ptr<weasel::UI> _ui;
+             DWORD _cRef;
+             com_ptr<WeaselTSF> _tsf;
+          -  DWORD uiid;
+          +  static constexpr DWORD kNoUiElement = static_cast<DWORD>(-1);
+          +  DWORD uiid = kNoUiElement;
+          +  bool _localGameCandidateWindow = false;
+             TfIntegratableCandidateListSelectionStyle _selectionStyle =
+                 STYLE_ACTIVE_SELECTION;
+           
+          --- a/WeaselTSF/CandidateList.cpp
+          +++ b/WeaselTSF/CandidateList.cpp
+          @@ -7,6 +7,15 @@
+           
+           using namespace std;
+           using namespace weasel;
+          +
+          +static bool IsMabinogiClientProcess() {
+          +  wchar_t path[MAX_PATH] = {};
+          +  const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+          +  if (length == 0 || length >= MAX_PATH)
+          +    return false;
+          +  const wchar_t* name = wcsrchr(path, L'\\');
+          +  return _wcsicmp(name ? name + 1 : path, L"Client.exe") == 0;
+          +}
+           
+           CCandidateList::CCandidateList(com_ptr<WeaselTSF> pTextService)
+               : _ui(make_unique<UI>()), _tsf(pTextService), _pbShow(TRUE) {
+          @@ -209,6 +218,10 @@
+             /// if it is owned by active view window
+             //_UpdateOwner();
+             _ui->Update(ctx, status);
+          +  if ((_localGameCandidateWindow || !_pbShow) && !status.composing) {
+          +    EndUI();
+          +    return;
+          +  }
+             if (_pbShow == FALSE)
+               _UpdateUIElement();
+           
+          @@ -227,14 +240,11 @@
+           }
+           
+           void CCandidateList::Destroy() {
+          -  // EndUI();
+          -  Show(FALSE);
+          -  _DisposeUIWindow();
+          +  EndUI();
+           }
+           
+           void CCandidateList::DestroyAll() {
+          -  // EndUI();
+          -  Show(FALSE);
+          +  EndUI();
+             _DisposeUIWindowAll();
+           }
+           UIStyle& CCandidateList::style() {
+          @@ -267,6 +277,8 @@
+           }
+           
+           HRESULT CCandidateList::_UpdateUIElement() {
+          +  if (uiid == kNoUiElement)
+          +    return S_OK;
+             HRESULT hr = S_OK;
+           
+             com_ptr<ITfUIElementMgr> pUIElementMgr;
+          @@ -284,6 +296,8 @@
+           }
+           
+           void CCandidateList::StartUI() {
+          +  if (_localGameCandidateWindow || uiid != kNoUiElement)
+          +    return;
+             com_ptr<ITfThreadMgr> pThreadMgr = _tsf->_GetThreadMgr();
+             if (!pThreadMgr) {
+               return;
+          @@ -303,7 +317,17 @@
+                                         bool* const next, bool* const scroll_next) {
+                 _tsf->HandleUICallback(sel, hov, next, scroll_next);
+               });
+          -  pUIElementMgr->BeginUIElement(this, &_pbShow, &uiid);
+          +  _pbShow = TRUE;
+          +  if (IsMabinogiClientProcess()) {
+          +    _localGameCandidateWindow = true;
+          +    _ui->style() = _style;
+          +    _MakeUIWindow();
+          +    return;
+          +  }
+          +  if (FAILED(pUIElementMgr->BeginUIElement(this, &_pbShow, &uiid))) {
+          +    uiid = kNoUiElement;
+          +    return;
+          +  }
+             // pUIElementMgr->UpdateUIElement(uiid);
+             if (_pbShow) {
+               _ui->style() = _style;
+          @@ -312,15 +336,16 @@
+           }
+           
+           void CCandidateList::EndUI() {
+          +  _localGameCandidateWindow = false;
+          +  const DWORD ending_id = uiid;
+          +  uiid = kNoUiElement;
+             com_ptr<ITfThreadMgr> pThreadMgr = _tsf->_GetThreadMgr();
+          -  if (pThreadMgr) {
+          +  if (pThreadMgr && ending_id != kNoUiElement) {
+               com_ptr<ITfUIElementMgr> emgr;
+          -    auto hr = pThreadMgr->QueryInterface(&emgr);
+          -    if (FAILED(hr))
+          -      return;
+          -    if (emgr != NULL)
+          -      emgr->EndUIElement(uiid);
+          -  }
+          +    if (SUCCEEDED(pThreadMgr->QueryInterface(&emgr)) && emgr)
+          +      emgr->EndUIElement(ending_id);
+          +  }
+          +  Show(FALSE);
+             _DisposeUIWindow();
+           }
+          '@ | Set-Content -Encoding utf8 candidate-close.patch
+          git apply --check candidate-close.patch
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git apply candidate-close.patch
+      - uses: microsoft/setup-msbuild@v2
+      - name: Configure Visual Studio and build Boost
+        shell: cmd
+        run: |
+          copy /Y env.vs2022.bat env.bat
+          call install_boost.bat
+      - name: Fetch librime 1.13.1 and build data
+        shell: pwsh
+        run: |
+          .\get-rime.ps1 -use dev -tag 1.13.1
+          .\build.bat data
+      - name: Build x86 and x64 binaries
+        shell: cmd
+        run: build.bat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weasel-0.17.4-mabinogi-local-ui-test
+          if-no-files-found: error
+          path: |
+            upstream/output/weasel.dll
+            upstream/output/weaselx64.dll
+            upstream/output/weasel.ime
+            upstream/output/weaselx64.ime
