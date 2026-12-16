@@ -1,0 +1,60 @@
+name: Weasel 0.17.4 Mabinogi chat input anchor
+
+on:
+  push:
+    branches: [mabinogi-chat-anchor-test]
+    paths: [.github/workflows/mabinogi-chat-anchor.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: upstream
+    env:
+      boost_version: 1.84.0
+      BOOST_ROOT: ${{ github.workspace }}\upstream\deps\boost_1_84_0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: rime/weasel
+          ref: 9cc96e20dc71b80876b12f689bb5863c76c2a7ed
+          path: upstream
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Apply TSF candidate window patch
+        shell: pwsh
+        run: |
+          [IO.File]::WriteAllBytes((Join-Path (Get-Location) 'candidate-close.patch'), [Convert]::FromBase64String('LS0tIGEvV2Vhc2VsVFNGL0NhbmRpZGF0ZUxpc3QuaAorKysgYi9XZWFzZWxUU0YvQ2FuZGlkYXRlTGlzdC5oCkBAIC04MCw3ICs4MCw5IEBACiAgIHN0ZDo6dW5pcXVlX3B0cjx3ZWFzZWw6OlVJPiBfdWk7CiAgIERXT1JEIF9jUmVmOwogICBjb21fcHRyPFdlYXNlbFRTRj4gX3RzZjsKLSAgRFdPUkQgdWlpZDsKKyAgc3RhdGljIGNvbnN0ZXhwciBEV09SRCBrTm9VaUVsZW1lbnQgPSBzdGF0aWNfY2FzdDxEV09SRD4oLTEpOworICBEV09SRCB1aWlkID0ga05vVWlFbGVtZW50OworICBib29sIF9sb2NhbEdhbWVDYW5kaWRhdGVXaW5kb3cgPSBmYWxzZTsKICAgVGZJbnRlZ3JhdGFibGVDYW5kaWRhdGVMaXN0U2VsZWN0aW9uU3R5bGUgX3NlbGVjdGlvblN0eWxlID0KICAgICAgIFNUWUxFX0FDVElWRV9TRUxFQ1RJT047CiAKLS0tIGEvV2Vhc2VsVFNGL0NhbmRpZGF0ZUxpc3QuY3BwCisrKyBiL1dlYXNlbFRTRi9DYW5kaWRhdGVMaXN0LmNwcApAQCAtNyw2ICs3LDE1IEBACiAKIHVzaW5nIG5hbWVzcGFjZSBzdGQ7CiB1c2luZyBuYW1lc3BhY2Ugd2Vhc2VsOworCitzdGF0aWMgYm9vbCBJc01hYmlub2dpQ2xpZW50UHJvY2VzcygpIHsKKyAgd2NoYXJfdCBwYXRoW01BWF9QQVRIXSA9IHt9OworICBjb25zdCBEV09SRCBsZW5ndGggPSBHZXRNb2R1bGVGaWxlTmFtZVcobnVsbHB0ciwgcGF0aCwgTUFYX1BBVEgpOworICBpZiAobGVuZ3RoID09IDAgfHwgbGVuZ3RoID49IE1BWF9QQVRIKQorICAgIHJldHVybiBmYWxzZTsKKyAgY29uc3Qgd2NoYXJfdCogbmFtZSA9IHdjc3JjaHIocGF0aCwgTCdcXCcpOworICByZXR1cm4gX3djc2ljbXAobmFtZSA/IG5hbWUgKyAxIDogcGF0aCwgTCJDbGllbnQuZXhlIikgPT0gMDsKK30KIAogQ0NhbmRpZGF0ZUxpc3Q6OkNDYW5kaWRhdGVMaXN0KGNvbV9wdHI8V2Vhc2VsVFNGPiBwVGV4dFNlcnZpY2UpCiAgICAgOiBfdWkobWFrZV91bmlxdWU8VUk+KCkpLCBfdHNmKHBUZXh0U2VydmljZSksIF9wYlNob3coVFJVRSkgewpAQCAtMjA5LDYgKzIxOCwxMCBAQAogICAvLy8gaWYgaXQgaXMgb3duZWQgYnkgYWN0aXZlIHZpZXcgd2luZG93CiAgIC8vX1VwZGF0ZU93bmVyKCk7CiAgIF91aS0+VXBkYXRlKGN0eCwgc3RhdHVzKTsKKyAgaWYgKChfbG9jYWxHYW1lQ2FuZGlkYXRlV2luZG93IHx8ICFfcGJTaG93KSAmJiAhc3RhdHVzLmNvbXBvc2luZykgeworICAgIEVuZFVJKCk7CisgICAgcmV0dXJuOworICB9CiAgIGlmIChfcGJTaG93ID09IEZBTFNFKQogICAgIF9VcGRhdGVVSUVsZW1lbnQoKTsKIApAQCAtMjIzLDE4ICsyMzYsNDMgQEAKIH0KIAogdm9pZCBDQ2FuZGlkYXRlTGlzdDo6VXBkYXRlSW5wdXRQb3NpdGlvbihSRUNUIGNvbnN0JiByYykgewotICBfdWktPlVwZGF0ZUlucHV0UG9zaXRpb24ocmMpOworICBpZiAoIV9sb2NhbEdhbWVDYW5kaWRhdGVXaW5kb3cpIHsKKyAgICBfdWktPlVwZGF0ZUlucHV0UG9zaXRpb24ocmMpOworICAgIHJldHVybjsKKyAgfQorCisgIEhXTkQgZ2FtZSA9IEdldEZvcmVncm91bmRXaW5kb3coKTsKKyAgRFdPUkQgcHJvY2Vzc0lkID0gMDsKKyAgR2V0V2luZG93VGhyZWFkUHJvY2Vzc0lkKGdhbWUsICZwcm9jZXNzSWQpOworICBSRUNUIGJvdW5kcyA9IHt9OworICBpZiAocHJvY2Vzc0lkICE9IEdldEN1cnJlbnRQcm9jZXNzSWQoKSB8fCAhR2V0V2luZG93UmVjdChnYW1lLCAmYm91bmRzKSkKKyAgICByZXR1cm47CisKKyAgTU9OSVRPUklORk8gbW9uaXRvciA9IHt9OworICBtb25pdG9yLmNiU2l6ZSA9IHNpemVvZihtb25pdG9yKTsKKyAgUkVDVCB2aXNpYmxlID0ge307CisgIGlmICghR2V0TW9uaXRvckluZm9XKE1vbml0b3JGcm9tV2luZG93KGdhbWUsIE1PTklUT1JfREVGQVVMVFRPTkVBUkVTVCksCisgICAgICAgICAgICAgICAgICAgICAgICZtb25pdG9yKSB8fAorICAgICAgIUludGVyc2VjdFJlY3QoJnZpc2libGUsICZib3VuZHMsICZtb25pdG9yLnJjV29yaykpCisgICAgcmV0dXJuOworCisgIC8vIE1hYmlub2dpIGRvZXMgbm90IHJlcG9ydCB0aGUgcG9zaXRpb24gb2YgaXRzIGN1c3RvbSBjaGF0IGlucHV0IHJlbGlhYmx5LgorICAvLyBUaGVzZSByYXRpb3MgbWF0Y2ggdGhlIGNoYXQgYm94IGluIHRoZSBkZWZhdWx0IGNlbnRlcmVkIHdpbmRvdyBsYXlvdXQuCisgIGNvbnN0IExPTkcgY2hhdExlZnQgPSBib3VuZHMubGVmdCArIChib3VuZHMucmlnaHQgLSBib3VuZHMubGVmdCkgKiAzMCAvIDEwMDsKKyAgY29uc3QgTE9ORyBjaGF0Qm90dG9tID0gYm91bmRzLmJvdHRvbSAtIChib3VuZHMuYm90dG9tIC0gYm91bmRzLnRvcCkgKiA2NSAvIDEwMDA7CisgIGNvbnN0IExPTkcgeCA9IChzdGQ6Om1heCkodmlzaWJsZS5sZWZ0LCAoc3RkOjptaW4pKGNoYXRMZWZ0LCB2aXNpYmxlLnJpZ2h0IC0gMSkpOworICAvLyBXZWFzZWxQYW5lbDo6TW92ZVRvIGFkZHMgc2l4IHBpeGVscyBiZWZvcmUgcG9zaXRpb25pbmcgdGhlIHBvcHVwLgorICBjb25zdCBMT05HIHkgPSAoc3RkOjptYXgpKHZpc2libGUudG9wLCAoc3RkOjptaW4pKGNoYXRCb3R0b20sIHZpc2libGUuYm90dG9tIC0gOCkpIC0gNjsKKyAgY29uc3QgUkVDVCBjaGF0QW5jaG9yID0ge3gsIHksIHggKyAxLCB5fTsKKyAgX3VpLT5VcGRhdGVJbnB1dFBvc2l0aW9uKGNoYXRBbmNob3IpOwogfQogCiB2b2lkIENDYW5kaWRhdGVMaXN0OjpEZXN0cm95KCkgewotICAvLyBFbmRVSSgpOwotICBTaG93KEZBTFNFKTsKLSAgX0Rpc3Bvc2VVSVdpbmRvdygpOworICBFbmRVSSgpOwogfQogCiB2b2lkIENDYW5kaWRhdGVMaXN0OjpEZXN0cm95QWxsKCkgewotICAvLyBFbmRVSSgpOwotICBTaG93KEZBTFNFKTsKKyAgRW5kVUkoKTsKICAgX0Rpc3Bvc2VVSVdpbmRvd0FsbCgpOwogfQogVUlTdHlsZSYgQ0NhbmRpZGF0ZUxpc3Q6OnN0eWxlKCkgewpAQCAtMjY3LDYgKzMwNSw4IEBACiB9CiAKIEhSRVNVTFQgQ0NhbmRpZGF0ZUxpc3Q6Ol9VcGRhdGVVSUVsZW1lbnQoKSB7CisgIGlmICh1aWlkID09IGtOb1VpRWxlbWVudCkKKyAgICByZXR1cm4gU19PSzsKICAgSFJFU1VMVCBociA9IFNfT0s7CiAKICAgY29tX3B0cjxJVGZVSUVsZW1lbnRNZ3I+IHBVSUVsZW1lbnRNZ3I7CkBAIC0yODQsNiArMzI0LDggQEAKIH0KIAogdm9pZCBDQ2FuZGlkYXRlTGlzdDo6U3RhcnRVSSgpIHsKKyAgaWYgKF9sb2NhbEdhbWVDYW5kaWRhdGVXaW5kb3cgfHwgdWlpZCAhPSBrTm9VaUVsZW1lbnQpCisgICAgcmV0dXJuOwogICBjb21fcHRyPElUZlRocmVhZE1ncj4gcFRocmVhZE1nciA9IF90c2YtPl9HZXRUaHJlYWRNZ3IoKTsKICAgaWYgKCFwVGhyZWFkTWdyKSB7CiAgICAgcmV0dXJuOwpAQCAtMzAzLDcgKzM0NSwxOCBAQAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgYm9vbCogY29uc3QgbmV4dCwgYm9vbCogY29uc3Qgc2Nyb2xsX25leHQpIHsKICAgICAgIF90c2YtPkhhbmRsZVVJQ2FsbGJhY2soc2VsLCBob3YsIG5leHQsIHNjcm9sbF9uZXh0KTsKICAgICB9KTsKLSAgcFVJRWxlbWVudE1nci0+QmVnaW5VSUVsZW1lbnQodGhpcywgJl9wYlNob3csICZ1aWlkKTsKKyAgX3BiU2hvdyA9IFRSVUU7CisgIGlmIChJc01hYmlub2dpQ2xpZW50UHJvY2VzcygpKSB7CisgICAgX2xvY2FsR2FtZUNhbmRpZGF0ZVdpbmRvdyA9IHRydWU7CisgICAgX3VpLT5zdHlsZSgpID0gX3N0eWxlOworICAgIF9NYWtlVUlXaW5kb3coKTsKKyAgICBVcGRhdGVJbnB1dFBvc2l0aW9uKFJFQ1R7fSk7CisgICAgcmV0dXJuOworICB9CisgIGlmIChGQUlMRUQocFVJRWxlbWVudE1nci0+QmVnaW5VSUVsZW1lbnQodGhpcywgJl9wYlNob3csICZ1aWlkKSkpIHsKKyAgICB1aWlkID0ga05vVWlFbGVtZW50OworICAgIHJldHVybjsKKyAgfQogICAvLyBwVUlFbGVtZW50TWdyLT5VcGRhdGVVSUVsZW1lbnQodWlpZCk7CiAgIGlmIChfcGJTaG93KSB7CiAgICAgX3VpLT5zdHlsZSgpID0gX3N0eWxlOwpAQCAtMzEyLDE1ICszNjUsMTYgQEAKIH0KIAogdm9pZCBDQ2FuZGlkYXRlTGlzdDo6RW5kVUkoKSB7CisgIF9sb2NhbEdhbWVDYW5kaWRhdGVXaW5kb3cgPSBmYWxzZTsKKyAgY29uc3QgRFdPUkQgZW5kaW5nX2lkID0gdWlpZDsKKyAgdWlpZCA9IGtOb1VpRWxlbWVudDsKICAgY29tX3B0cjxJVGZUaHJlYWRNZ3I+IHBUaHJlYWRNZ3IgPSBfdHNmLT5fR2V0VGhyZWFkTWdyKCk7Ci0gIGlmIChwVGhyZWFkTWdyKSB7CisgIGlmIChwVGhyZWFkTWdyICYmIGVuZGluZ19pZCAhPSBrTm9VaUVsZW1lbnQpIHsKICAgICBjb21fcHRyPElUZlVJRWxlbWVudE1ncj4gZW1ncjsKLSAgICBhdXRvIGhyID0gcFRocmVhZE1nci0+UXVlcnlJbnRlcmZhY2UoJmVtZ3IpOwotICAgIGlmIChGQUlMRUQoaHIpKQotICAgICAgcmV0dXJuOwotICAgIGlmIChlbWdyICE9IE5VTEwpCi0gICAgICBlbWdyLT5FbmRVSUVsZW1lbnQodWlpZCk7Ci0gIH0KKyAgICBpZiAoU1VDQ0VFREVEKHBUaHJlYWRNZ3ItPlF1ZXJ5SW50ZXJmYWNlKCZlbWdyKSkgJiYgZW1ncikKKyAgICAgIGVtZ3ItPkVuZFVJRWxlbWVudChlbmRpbmdfaWQpOworICB9CisgIFNob3coRkFMU0UpOwogICBfRGlzcG9zZVVJV2luZG93KCk7CiB9CiAK'))
+          git apply --check candidate-close.patch
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git apply candidate-close.patch
+      - uses: microsoft/setup-msbuild@v2
+      - name: Configure Visual Studio and build Boost
+        shell: cmd
+        run: |
+          copy /Y env.vs2022.bat env.bat
+          call install_boost.bat
+      - name: Fetch librime 1.13.1 and build data
+        shell: pwsh
+        run: |
+          .\get-rime.ps1 -use dev -tag 1.13.1
+          .\build.bat data
+      - name: Build x86 and x64 binaries
+        shell: cmd
+        run: build.bat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weasel-0.17.4-mabinogi-chat-anchor-test
+          if-no-files-found: error
+          path: |
+            upstream/output/weasel.dll
+            upstream/output/weaselx64.dll
+            upstream/output/weasel.ime
+            upstream/output/weaselx64.ime
