@@ -3,7 +3,6 @@ name: Weasel 0.17.4 Mabinogi TSF caret
 on:
   push:
     branches: [mabinogi-tsf-caret-test]
-    paths: [.github/workflows/mabinogi-tsf-caret.yml]
   workflow_dispatch:
 
 permissions:
